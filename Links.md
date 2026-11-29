@@ -10,13 +10,13 @@
 
 1. [community.crypto.openssl_pkcs12 – Generate OpenSSL PKCS#12 archive](https://docs.ansible.com/ansible/latest/collections/community/crypto/openssl_pkcs12_module.html)
 
-1. [Notification modules](https://docs.ansible.com/ansible/2.9/modules/list_of_notification_modules.html)
+1. [community.general.mail module source and documentation](https://github.com/ansible-collections/community.general/blob/main/plugins/modules/mail.py)
 
 1. [Markdown Cheatsheet](https://github.com/adam-p/markdown-here/wiki/Markdown-Cheatsheet)
 
 1. [Build your own CA with Ansible](https://gquintana.github.io/2020/11/28/Build-your-own-CA-with-Ansible.html)
 
-1. [Configuration file for generating self-signed certificates and certificate requests](https://www.ibm.com/docs/en/ztpf/1.1.0.15?topic=gssccr-configuration-file-generating-self-signed-certificates-certificate-requests)
+1. [OpenSSL X.509 certificate extension configuration](https://docs.openssl.org/master/man5/x509v3_config/)
 
 1. [OpenSSL example configuration file.](https://github.com/openssl/openssl/blob/master/apps/openssl.cnf)
 

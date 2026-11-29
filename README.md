@@ -16,6 +16,10 @@ execution_environment: "prd"
 certificates: ["pve", "grafana", "zabbix"]
 ```
 
+The default certificate search path is `/opt/certificates/<year>/<domain>/<environment>`, where the year comes from the CA host's facts. Each certificate has a directory beneath this path. A `path` extra variable overrides the search path. The controller preparation role can link `/opt/certificates` to this repository's `certificates` directory.
+
+Certificate settings are merged recursively in this order: [shared defaults](vars/config.yml), `vars/config-<domain_context>.yml`, the certificate directory's `config.yml`, and `extra_config_vars`. Import settings use the corresponding `vars/import*.yml`, certificate `import.yml`, and `extra_import_vars`. The playbooks can rewrite certificate-specific configuration files and back up previous versions.
+
 ## Exclude Folders
 
 To exclude specific folders from execution, prepend an **underscore** ("_") to the folder name.
@@ -30,27 +34,30 @@ To exclude specific folders from execution, prepend an **underscore** ("_") to t
 
 ## Config Variables
 
-1. Signing Method (certificate_signing_provider):
+1. Signing method (`certificate.signing_provider`):
 
     Specifies the method used to sign the certificate.
 
     Options:
-    - `vault`: Use HashiCorp Vault.
-    - `openssl`: Use the local OpenSSL tool to sign the certificate (**default**).
+    - `openssl`: Sign the certificate using the OpenSSL provider (**default**).
       - `selfsigned`: Creates a self-signed certificate, meaning the certificate will be signed by the entity that created it (not by an external or trusted CA)..
       - `ownca`: Uses a custom Certificate Authority (CA) defined within the playbook or role.
+    - `vault`: Vault PKI signing is not implemented.
 
-1. Pkcs12 Encryption (pkcs12_encryption):
+    Select `selfsigned` or `ownca` with `certificate.provider`.
+
+  1. PKCS#12 encryption (`pkcs12.encryption`):
 
     Specifies the encryption method used for PKCS#12 files.
 
     Options:
-    - `auto`: Automatically select the encryption method based on the OpenSSL version (**default**).
+    - `auto`: Use the cryptography backend's default encryption (**default**).
     - `compatibility2022`: For Windows servers prior to Windows Server 2022.
 
 ## Supported Import Types
 
 1. [Debian/Ubuntu](roles/import/tasks/linux/debian_ca.yml)
+1. [macOS Keychain](roles/import/tasks/macos/keychain.yml)
 
 ## How to Execute
 
@@ -71,22 +78,13 @@ To exclude specific folders from execution, prepend an **underscore** ("_") to t
       ansible-playbook prepare_controller.yml --tags "untagged,dev_environment" -K
       ```
 
-1. Set environment variables for HashiCorp Vault access:
+1. Configure secret providers before issuing certificates:
 
-    ```bash
-    nano ~/.bashrc
-
-    export ANSIBLE_HASHI_VAULT_ADDR="https://vault.lan.home"
-    export ANSIBLE_HASHI_VAULT_AUTH_METHOD="ldap"
-    export ANSIBLE_HASHI_VAULT_USERNAME="usr_ansible"
-    export ANSIBLE_HASHI_VAULT_PASSWORD="$(secret-tool lookup secret 'ansible_hashi_vault_password')"
-
-    source ~/.bashrc
-    ```
+  The shared default is `vault`, but the current Vault secret read and write tasks are placeholders. Select an implemented provider, such as `keyring` or `keychain`, in the certificate configuration. For OpenSSL `ownca` signing, `private_key.secret_provider` must also provide the signing CA key's passphrase. Configure `pkcs12.secret_provider` and `notification_mail.smtp_secret_provider` independently.
 
 1. Save the SMTP password in the secret manager:
 
-    The playbook sends an email notification after creating a certificate. The SMTP password must be stored in the OS secret manager (e.g: Keyring in Ubuntu) on the Ansible controller — never hardcode credentials in source files.
+    The playbook can send an email notification after creating a certificate. Store the SMTP password in the configured secret provider on the CA host; never hardcode credentials in source files. The following example applies when `notification_mail.smtp_secret_provider` is `keyring` and an unlocked Linux Secret Service is available.
 
     The secret key `certificate_smtp_password` matches the default value of `config_vars.notification_mail.smtp_password_id` in `vars/config.yml`. Override that variable if you use a different key name.
 
@@ -95,9 +93,9 @@ To exclude specific folders from execution, prepend an **underscore** ("_") to t
       secret-tool store --label="certificate_smtp_password" password "certificate_smtp_password"
       ```
 
-    - Confirm it was saved correctly:
+    - Confirm an entry is available without printing its value:
       ```bash
-      secret-tool lookup password "certificate_smtp_password"
+      secret-tool lookup password "certificate_smtp_password" >/dev/null
       ```
 
 1. Set up the Ansible user on each target host (required for certificate import):
@@ -111,9 +109,8 @@ To exclude specific folders from execution, prepend an **underscore** ("_") to t
       sudo useradd -m -s /bin/bash usr_ansible
       ```
 
-    - Generate a strong random password and set it:
+    - Set a strong password:
       ```bash
-      openssl rand -base64 32
       sudo passwd usr_ansible
       ```
 
@@ -142,7 +139,7 @@ To exclude specific folders from execution, prepend an **underscore** ("_") to t
 
     - Test the connection before running the playbook:
       ```bash
-      ssh usr_ansible@<target-host>
+      ssh usr_ansible@target-host
       ```
 
 1. Generate all components of a certificate:
@@ -175,7 +172,7 @@ To exclude specific folders from execution, prepend an **underscore** ("_") to t
 
     1. Generate all components of a certificate in one step:
 
-        - Create all files using `OpenSSL` or `HCP Vault` (default):
+        - Create all files using OpenSSL:
           ```bash
           ansible-playbook create_all.yml -e @extra-vars.yml
           ```
@@ -185,6 +182,22 @@ To exclude specific folders from execution, prepend an **underscore** ("_") to t
     ```bash
     ansible-playbook verify_certificate.yml -e @extra-vars.yml
     ```
+
+    This playbook selects expiring entries from the certificate database, not the `certificates` list in `extra-vars.yml`. It can send notifications and archive and remove an expired certificate directory after backup. It is not a read-only certificate-chain verification.
+
+  1. Update certificate metadata for directories selected through `extra-vars.yml`:
+
+    ```bash
+    ansible-playbook update_metadata.yml -e @extra-vars.yml
+    ```
+
+  1. Process database entries selected for renewal:
+
+    ```bash
+    ansible-playbook pipeline.yml -e @extra-vars.yml
+    ```
+
+    The pipeline attempts to back up and regenerate certificates and import them during configured maintenance windows. Review the current pipeline and database tasks before relying on per-certificate renewal overrides or progress recovery.
 
 1. Import existing certificates:
 
@@ -196,45 +209,31 @@ To exclude specific folders from execution, prepend an **underscore** ("_") to t
 
 1. Check a Private Key
 
-    If the private key is not password-protected, use the following command:
+    Use an explicit filename. OpenSSL prompts for the passphrase when the key is encrypted. `-noout` prevents printing the private key.
 
-    - Works for `RSA` keys.
-      ```bash
-      openssl rsa -in *.key -check
-      ```
-
-    - Works for `ECC` keys.
-      ```bash
-      openssl ec -in *.key -check
-      ```
-
-    - Works for both `RSA` and `ECC` keys in PKCS#8 format.
-      ```bash
-      openssl pkcs8 -in *.key
-      ```
-
-    - If the private key is password-protected, provide the password using the `-passin` option.
-      ```bash
-      openssl rsa -in *.key -check -passin pass:<private_key_password>
-      ```
+    ```bash
+    openssl pkey -in certificate.key -check -noout
+    ```
 
 1. Check a Certificate Signing Request (CSR)
 
     ```bash
-    openssl req -text -noout -verify -in *.csr
+    openssl req -text -noout -verify -in certificate.csr
     ```
 
 1. Check a Certificate
 
     ```bash
-    openssl x509 -text -noout -in *.crt
+    openssl x509 -text -noout -in certificate.crt
     ```
 
 1. Check a PKCS#12 File (.pfx or .p12)
 
     ```bash
-    openssl pkcs12 -info -in *.pfx -passin pass:<pfx_password>
+    openssl pkcs12 -info -noout -in certificate.pfx
     ```
+
+    OpenSSL prompts for the PKCS#12 passphrase. Replace the example filenames with the actual certificate filenames.
 
 **Created by:**
 
