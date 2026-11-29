@@ -5,6 +5,12 @@ version: "2.0"
 # Variables that will be used for creating a private key.
 # https://docs.ansible.com/ansible/latest/collections/community/crypto/openssl_privatekey_module.html
 private_key:
+  # Secret storage provider for the private key passphrase.
+  # Options:
+  #   "vault": HashiCorp Vault Secret Engine (default).
+  #   "keyring" (Ubuntu).
+  #   "keychain" (MacOS).
+  secret_provider: "keyring"
   # Passphrase for the private key file.
   # - An empty string ("") means no passphrase will be used for the private key.
   # - A question mark ("?") triggers the automatic generation of a random passphrase (default).
@@ -16,7 +22,7 @@ private_key:
 csr:
   # Common name (usually the domain name) to be included in the CSR.
   # This field is often required for SSL/TLS certificates.
-  common_name: "grafana.lan.home"
+  common_name: "stg-grafana.lan.home"
   # Subject Alternative Names (SANs) to be included in the CSR.
   # This is a list of additional names (e.g., domain names) the certificate should cover.
   # Example:
@@ -24,6 +30,25 @@ csr:
     # - "DNS:site.lan.home"
     # - "DNS:othersan.lan.home"
   subject_alt_name:
-    - "DNS:grafana.lan.home"
-    - "DNS:grafana-01.lan.home"
-    - "DNS:grafana-02.lan.home"
+    - "DNS:stg-grafana.lan.home"
+    - "DNS:stg-grafana-01.lan.home"
+
+# Variables that will be used for creating a PKCS12 file.
+# https://docs.ansible.com/ansible/latest/collections/community/crypto/openssl_pkcs12_module.html
+pkcs12:
+  # Secret storage provider for the PKCS12 passphrase.
+  # Options:
+  #   "vault": HashiCorp Vault Secret Engine (default).
+  #   "keyring" (Ubuntu).
+  #   "keychain" (MacOS).
+  secret_provider: "keyring"
+
+# Variables that will be used for sending email notifications about the certificates.
+# https://docs.ansible.com/ansible/latest/collections/community/general/mail_module.html
+notification_mail:
+  # Secret storage provider for the SMTP password.
+  # Options:
+  #   "vault": HashiCorp Vault Secret Engine (default).
+  #   "keyring" (Ubuntu).
+  #   "keychain" (MacOS).
+  smtp_secret_provider: "keyring"
