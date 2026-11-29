@@ -16,7 +16,7 @@
 - name: "Formatting certificate serial number from Decimal to Hex with colons"
   ansible.builtin.include_role:
     name: "common"
-    tasks_from: "utils/format_certificate_serial.yml"
+    tasks_from: "utils/format-certificate-serial.yml"
   vars:
     input_serial_decimal: "{{ certificate_info.serial_number }}"
 
