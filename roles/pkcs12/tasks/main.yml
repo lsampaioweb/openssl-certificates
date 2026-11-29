@@ -70,6 +70,12 @@
   register: "pkcs12_creation_output"
   changed_when: pkcs12_creation_output.rc == 0
 
+- name: "Reading certificate chain for modern PKCS#12 file"
+  when: not config_vars.pkcs12.legacy | bool
+  ansible.builtin.slurp:
+    src: "{{ certificate_file }}"
+  register: "pkcs12_certificate_content"
+
 - name: "Creating a modern format OpenSSL PKCS#12 file"
   when: not config_vars.pkcs12.legacy | bool
   no_log: "{{ not (debug | default(false)) }}"
@@ -88,10 +94,8 @@
     passphrase: "{{ pkcs12_passphrase }}"
     friendly_name: "{{ config_vars.pkcs12.friendly_name }}"
     encryption_level: "{{ config_vars.pkcs12.encryption }}"
-    # This will include all other certificates found in the certificate file (like CA chain).
-    other_certificates:
-      - "{{ certificate_file }}"
-    other_certificates_parse_all: true
+    # Skip the first certificate, already included by certificate_path, to avoid duplicating it.
+    other_certificates_content: "{{ (pkcs12_certificate_content.content | b64decode | community.crypto.split_pem)[1:] }}"
     mode: "{{ config_vars.pkcs12.mode }}"
   register: "pkcs12_creation_output"
 
