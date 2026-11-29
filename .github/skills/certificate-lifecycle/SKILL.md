@@ -16,7 +16,7 @@ description: "Use when creating or changing certificates, certificate authoritie
 ## Locate the owning files
 
 - Start with `group_vars/all.yml`, `extra-vars.yml`, `vars/context.yml`, and the selected `vars/context-<domain_context>.yml` to determine selection and runtime paths.
-- Inspect `roles/pki/tasks/main.yml`, `find_certificates_in_folder.yml`, and `iterate_over_list_of_certificates.yml` for discovery, exclusions, path parsing, and certificate naming. A supplied `path` overrides the constructed search path. The default constructed path uses the controller's year, domain, and environment.
+- Inspect `roles/pki/tasks/main.yml`, `find_certificates_in_folder.yml`, and `iterate_over_list_of_certificates.yml` for discovery, exclusions, path parsing, and certificate naming. A supplied `path` overrides the constructed search path. The default constructed path uses the CA host's gathered year, domain, and environment.
 - For an individual certificate, inspect its directory under `certificates/<year>/<domain>/<environment>/<name>/` and the nearest comparable certificate. Change its `config.yml` for certificate-specific settings and its `import.yml` only when an import is requested.
 - For shared settings, inspect `vars/config.yml` and the selected `vars/config-<domain_context>.yml`; for shared import settings, inspect `vars/import.yml` and `vars/import-<domain_context>.yml`. Avoid changing shared defaults for a one-certificate request.
 - Trace configuration changes through `roles/pki/tasks/load_config_files.yml`; trace import changes through `roles/import/tasks/load_import_files.yml`. Both merge base, domain, certificate, then extra-variable overrides, and both can rewrite certificate-specific files.
