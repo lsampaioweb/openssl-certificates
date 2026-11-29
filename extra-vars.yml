@@ -1,6 +1,6 @@
 ---
 # Specify if more messages should be displayed during the executions. Defaults to false if not specified.
-debug: true
+debug: false
 
 # Domain for certificates. Options: home, homelab. Defaults to home if not specified.
 domain_context: "home"
@@ -19,15 +19,14 @@ certificates:
   # - "root-ca"
   # - "sub-ca"
   # - "firewall"
-  - "pve"
-  # - "grafana"
+  # - "pve"
+  - "grafana"
   # - "jump-server"
   # - "ldap"
   # - "load-balancer"
   # - "switch"
   # - "vault"
   # - "zabbix"
-  # - "test-expire-5d"
 
 # extra_config_vars: {}
 # extra_config_vars:
